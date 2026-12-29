@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getTerrainHeight } from './constants.js';
 
 function makeSoftSnowMat(textures) {
@@ -739,57 +740,18 @@ export function buildChristmasTree(textures) {
 }
 
 /**
- * Stylized heroic Santa Claus with articulated waving right arm, rosy cheeks, spectacles,
- * drooping hat with bouncing pom-pom, toy sack, and a warm glowing miniature brass lantern!
+ * High-detail collectible Pixar/DreamWorks-style sculpted Santa Claus (CC0 rig, 48k tris,
+ * 1536px WebP PBR basecolor/roughness/metallic/normal maps) loaded from ./models/santa.glb,
+ * with roll-proof skeletal animation for cheerful waving, breathing, body sway,
+ * and a warm swinging brass lantern hanging straight under his gloved left hand!
  */
 export function buildSanta(textures) {
   const root = new THREE.Group();
   const sx = -0.14;
   const sz = 0.80;
-  const sy = getTerrainHeight(sx, sz) - 0.015;
+  const sy = getTerrainHeight(sx, sz) - 0.014;
   root.position.set(sx, sy, sz);
   root.rotation.y = 0.22;
-
-  // Inner animated body container for breathing & subtle cheer bounce
-  const santa = new THREE.Group();
-  root.add(santa);
-
-  const suitMat = new THREE.MeshPhysicalMaterial({
-    color: 0xa81020,
-    roughness: 0.72,
-    metalness: 0.02,
-    sheen: 0.85,
-    sheenRoughness: 0.55,
-    sheenColor: new THREE.Color(0xff6b77),
-    envMapIntensity: 0.55,
-  });
-
-  const furMat = new THREE.MeshStandardMaterial({
-    color: 0xf7f2e8,
-    roughness: 0.92,
-    metalness: 0.0,
-    bumpMap: textures.snow.bumpMap,
-    bumpScale: 0.012,
-  });
-
-  const skinMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf6c4a4,
-    roughness: 0.56,
-    metalness: 0.0,
-    sheen: 0.35,
-    sheenColor: new THREE.Color(0xffb8a0),
-  });
-
-  const cheekMat = new THREE.MeshStandardMaterial({
-    color: 0xe6847e,
-    roughness: 0.65,
-  });
-
-  const leatherMat = new THREE.MeshStandardMaterial({
-    color: 0x1d1614,
-    roughness: 0.35,
-    metalness: 0.1,
-  });
 
   const goldMat = new THREE.MeshStandardMaterial({
     color: 0xf2c863,
@@ -797,333 +759,253 @@ export function buildSanta(textures) {
     roughness: 0.2,
   });
 
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x171418, roughness: 0.15 });
-  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  // Miniature hanging brass lantern that tracks Santa's gloved left hand & hangs vertically!
+  const lanternAnchor = new THREE.Group();
+  lanternAnchor.position.set(0.24, 0.56, 0.20);
+  root.add(lanternAnchor);
 
-  // Glossy winter boots firmly planted
-  for (const side of [-1, 1]) {
-    const boot = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.075, 6, 12), leatherMat);
-    boot.rotation.x = Math.PI / 2;
-    boot.position.set(side * 0.11, 0.068, 0.035);
-    boot.castShadow = true;
-    santa.add(boot);
-
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.066, 0.16, 12), suitMat);
-    leg.position.set(side * 0.11, 0.16, 0);
-    leg.castShadow = true;
-    santa.add(leg);
-  }
-
-  // Chunky pear-shaped coat torso
-  const coatGeo = new THREE.LatheGeometry([
-    new THREE.Vector2(0.0, 0.18),
-    new THREE.Vector2(0.285, 0.18),
-    new THREE.Vector2(0.29, 0.32),
-    new THREE.Vector2(0.265, 0.45),
-    new THREE.Vector2(0.21, 0.57),
-    new THREE.Vector2(0.145, 0.64),
-    new THREE.Vector2(0.0, 0.65),
-  ], 28);
-  const coat = new THREE.Mesh(coatGeo, suitMat);
-  coat.castShadow = true;
-  coat.receiveShadow = true;
-  santa.add(coat);
-
-  // Fluffy fur coat hem trim
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.282, 0.045, 12, 32), furMat);
-  hem.rotation.x = Math.PI / 2;
-  hem.position.y = 0.21;
-  hem.castShadow = true;
-  santa.add(hem);
-
-  // Center white fur placket strip proud of red coat yet tucked cleanly behind leather belt & buckle
-  const placket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.40, 0.04), furMat);
-  placket.position.set(0, 0.41, 0.256);
-  placket.rotation.x = -0.14;
-  santa.add(placket);
-
-  // Wide leather belt + beveled gleaming gold buckle
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.036, 10, 32), leatherMat);
-  belt.rotation.x = Math.PI / 2;
-  belt.position.y = 0.39;
-  belt.scale.set(1, 0.96, 1);
-  santa.add(belt);
-
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.095, 0.035), goldMat);
-  buckle.position.set(0, 0.395, 0.288);
-  santa.add(buckle);
-  const buckleIn = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.052, 0.04), leatherMat);
-  buckleIn.position.set(0, 0.395, 0.292);
-  santa.add(buckleIn);
-
-  // Head assembly pivot (for gentle head tilt!)
-  const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.65, 0.01);
-  santa.add(headPivot);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.175, 22, 18), skinMat);
-  head.position.y = 0.13;
-  head.scale.set(1.03, 0.98, 1.0);
-  head.castShadow = true;
-  headPivot.add(head);
-
-  // Rosy friendly cheeks
-  for (const side of [-1, 1]) {
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), cheekMat);
-    cheek.scale.set(1.15, 0.72, 0.55);
-    cheek.position.set(side * 0.095, 0.115, 0.142);
-    headPivot.add(cheek);
-  }
-
-  // Cute round nose
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 10), cheekMat);
-  nose.position.set(0, 0.13, 0.182);
-  headPivot.add(nose);
-
-  // Friendly sparkling eyes with white catchlights
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), eyeMat);
-    eye.position.set(side * 0.058, 0.168, 0.156);
-    headPivot.add(eye);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.007, 6, 6), whiteMat);
-    glint.position.set(side * 0.053, 0.175, 0.172);
-    headPivot.add(glint);
-
-    // Gold wire spectacles
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0045, 6, 16), goldMat);
-    rim.position.set(side * 0.058, 0.168, 0.166);
-    headPivot.add(rim);
-
-    // Bushy white eyebrows
-    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.04, 4, 8), furMat);
-    brow.rotation.z = Math.PI / 2 - side * 0.22;
-    brow.position.set(side * 0.06, 0.215, 0.152);
-    headPivot.add(brow);
-  }
-  // Spectacle bridge
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.006, 0.006), goldMat);
-  bridge.position.set(0, 0.172, 0.166);
-  headPivot.add(bridge);
-
-  // Full sculpted fluffy white beard (overlapping soft spheres)
-  const beardPuffs = [
-    [0, 0.0, 0.145, 0.115, 1.0, 1.12, 0.72],
-    [-0.088, 0.04, 0.12, 0.085, 0.95, 1.0, 0.72],
-    [0.088, 0.04, 0.12, 0.085, 0.95, 1.0, 0.72],
-    [-0.12, 0.09, 0.075, 0.068, 0.9, 1.0, 0.75],
-    [0.12, 0.09, 0.075, 0.068, 0.9, 1.0, 0.75],
-    [0, -0.09, 0.125, 0.075, 1.05, 1.0, 0.65],
-  ];
-  for (const [bx, by, bz, r, sxS, syS, szS] of beardPuffs) {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), furMat);
-    p.position.set(bx, by, bz);
-    p.scale.set(sxS, syS, szS);
-    p.castShadow = true;
-    headPivot.add(p);
-  }
-
-  // Cheerful curled mustache
-  for (const side of [-1, 1]) {
-    const must = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.068, 6, 10), furMat);
-    must.rotation.z = Math.PI / 2 - side * 0.34;
-    must.rotation.y = side * 0.25;
-    must.position.set(side * 0.056, 0.098, 0.172);
-    headPivot.add(must);
-  }
-
-  // Fluffy Santa hat brim + drooping velvet curved cap + bouncing pom-pom!
-  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.046, 12, 26), furMat);
-  brim.rotation.x = Math.PI / 2 + 0.16;
-  brim.position.set(0, 0.242, -0.01);
-  brim.castShadow = true;
-  headPivot.add(brim);
-
-  // Sculpted curved hat body via TubeGeometry with tapering radii (Lathe-like custom curve)
-  const hatPts = [
-    new THREE.Vector3(0, 0.25, -0.01),
-    new THREE.Vector3(0.02, 0.36, -0.04),
-    new THREE.Vector3(0.09, 0.44, -0.09),
-    new THREE.Vector3(0.20, 0.41, -0.14),
-    new THREE.Vector3(0.26, 0.32, -0.16),
-  ];
-  const hatCurve = new THREE.CatmullRomCurve3(hatPts);
-  const hatSegs = 22;
-  const hatRadSegs = 14;
-  const hatPos = [];
-  const hatIdx = [];
-  const frames = hatCurve.computeFrenetFrames(hatSegs, false);
-  for (let i = 0; i <= hatSegs; i++) {
-    const t = i / hatSegs;
-    const p = hatCurve.getPoint(t);
-    const rad = THREE.MathUtils.lerp(0.162, 0.028, Math.pow(t, 0.85));
-    const N = frames.normals[i];
-    const B = frames.binormals[i];
-    for (let j = 0; j <= hatRadSegs; j++) {
-      const a = (j / hatRadSegs) * Math.PI * 2;
-      const vx = p.x + (Math.cos(a) * N.x + Math.sin(a) * B.x) * rad;
-      const vy = p.y + (Math.cos(a) * N.y + Math.sin(a) * B.y) * rad;
-      const vz = p.z + (Math.cos(a) * N.z + Math.sin(a) * B.z) * rad;
-      hatPos.push(vx, vy, vz);
-    }
-  }
-  const stride = hatRadSegs + 1;
-  for (let i = 0; i < hatSegs; i++) {
-    for (let j = 0; j < hatRadSegs; j++) {
-      const a = i * stride + j;
-      const b = a + stride;
-      hatIdx.push(a, b, a + 1);
-      hatIdx.push(a + 1, b, b + 1);
-    }
-  }
-  const hatGeo = new THREE.BufferGeometry();
-  hatGeo.setAttribute('position', new THREE.Float32BufferAttribute(hatPos, 3));
-  hatGeo.setIndex(hatIdx);
-  hatGeo.computeVertexNormals();
-  const hat = new THREE.Mesh(hatGeo, suitMat);
-  hat.castShadow = true;
-  headPivot.add(hat);
-
-  const pomPom = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), furMat);
-  pomPom.position.set(0.265, 0.31, -0.16);
-  pomPom.castShadow = true;
-  headPivot.add(pomPom);
-
-  // LEFT ARM (viewer's right): holding a cozy glowing brass lantern!
-  const leftArm = new THREE.Group();
-  leftArm.position.set(-0.16, 0.525, 0.02);
-  santa.add(leftArm);
-
-  const lSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.16, 6, 12), suitMat);
-  lSleeve.position.set(-0.08, -0.09, 0.05);
-  lSleeve.rotation.z = -0.52;
-  lSleeve.rotation.x = 0.35;
-  lSleeve.castShadow = true;
-  leftArm.add(lSleeve);
-
-  const lCuff = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.026, 8, 16), furMat);
-  lCuff.position.set(-0.145, -0.165, 0.105);
-  lCuff.rotation.set(Math.PI / 2 - 0.35, 0, -0.5);
-  leftArm.add(lCuff);
-
-  const lMitten = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), leatherMat);
-  lMitten.position.set(-0.165, -0.195, 0.135);
-  leftArm.add(lMitten);
-
-  // Miniature hanging brass lantern casting warm light on Santa's rosy face!
   const lanternPivot = new THREE.Group();
-  lanternPivot.position.set(-0.175, -0.22, 0.155);
-  leftArm.add(lanternPivot);
+  lanternAnchor.add(lanternPivot);
 
-  const lHandle = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.005, 6, 14, Math.PI), goldMat);
-  lHandle.position.y = -0.01;
+  const lHandle = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0045, 6, 14, Math.PI), goldMat);
+  lHandle.position.y = -0.012;
   lanternPivot.add(lHandle);
 
-  const lTop = new THREE.Mesh(new THREE.ConeGeometry(0.054, 0.04, 6), goldMat);
+  const lTop = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.036, 6), goldMat);
   lTop.position.y = -0.042;
   lanternPivot.add(lTop);
 
   const lGlass = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.036, 0.034, 0.075, 6),
+    new THREE.CylinderGeometry(0.032, 0.03, 0.068, 6),
     new THREE.MeshStandardMaterial({
       color: 0xffeeb5,
       emissive: new THREE.Color(0xffb242),
-      emissiveIntensity: 1.9,
+      emissiveIntensity: 1.85,
       toneMapped: false,
     })
   );
-  lGlass.position.y = -0.095;
+  lGlass.position.y = -0.088;
   lanternPivot.add(lGlass);
 
-  const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.022, 6), goldMat);
-  lBase.position.y = -0.14;
+  const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.048, 0.02, 6), goldMat);
+  lBase.position.y = -0.128;
   lanternPivot.add(lBase);
 
-  const santaLanternLight = new THREE.PointLight(0xffb85e, 0.78, 1.5, 1.8);
-  santaLanternLight.position.set(0, -0.095, 0.04);
+  const santaLanternLight = new THREE.PointLight(0xffb85e, 0.56, 1.65, 1.75);
+  santaLanternLight.position.set(0, -0.088, 0.05);
   lanternPivot.add(santaLanternLight);
 
-  // RIGHT ARM (viewer's left): articulated waving arm clearly raised to greet viewer!
-  const rightShoulder = new THREE.Group();
-  rightShoulder.position.set(0.16, 0.525, 0.03);
-  santa.add(rightShoulder);
-
-  const rUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.13, 6, 12), suitMat);
-  rUpper.position.set(0.11, 0.06, 0.03);
-  rUpper.rotation.z = -1.08;
-  rUpper.castShadow = true;
-  rightShoulder.add(rUpper);
-
-  const rightForearm = new THREE.Group();
-  rightForearm.position.set(0.19, 0.11, 0.04);
-  rightShoulder.add(rightForearm);
-
-  const rLower = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.125, 6, 12), suitMat);
-  rLower.position.set(0.03, 0.10, 0.02);
-  rLower.rotation.z = -0.26;
-  rLower.castShadow = true;
-  rightForearm.add(rLower);
-
-  const rCuff = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.026, 8, 16), furMat);
-  rCuff.position.set(0.052, 0.185, 0.03);
-  rCuff.rotation.x = Math.PI / 2;
-  rCuff.rotation.y = -0.22;
-  rightForearm.add(rCuff);
-
-  // Cheerful raised mitten with thumb!
-  const rMitten = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), leatherMat);
-  rMitten.scale.set(0.95, 1.15, 0.72);
-  rMitten.position.set(0.068, 0.252, 0.038);
-  rightForearm.add(rMitten);
-
-  const rThumb = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), leatherMat);
-  rThumb.position.set(0.012, 0.242, 0.05);
-  rightForearm.add(rThumb);
-
-  // Cute overflowing burlap toy sack beside Santa's boot!
-  const sackMat = new THREE.MeshStandardMaterial({ color: 0x7b5638, roughness: 0.92 });
-  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), sackMat);
-  sack.scale.set(1.05, 1.2, 0.9);
-  sack.position.set(-0.34, 0.18, -0.09);
-  sack.rotation.z = 0.22;
+  // Softly wrinkled cloth toy sack nestled beside Santa's boot (organic folds, not a plain egg!)
+  const sackMat = new THREE.MeshStandardMaterial({ color: 0x6f4a2e, roughness: 0.94, metalness: 0.0 });
+  const sackGeo = new THREE.SphereGeometry(0.145, 22, 18);
+  const sPos = sackGeo.attributes.position;
+  for (let i = 0; i < sPos.count; i++) {
+    const vx = sPos.getX(i);
+    const vy = sPos.getY(i);
+    const vz = sPos.getZ(i);
+    const ang = Math.atan2(vz, vx);
+    const hNorm = (vy + 0.145) / 0.29;
+    // Gather top tightly into realistic cloth pleats + softly flatten bottom onto snow
+    const gather = 1.0 - Math.pow(hNorm, 2.6) * 0.55;
+    const pleat = 1.0 + Math.sin(ang * 7.0 + vy * 14.0) * 0.065 * (0.4 + hNorm);
+    const flatBottom = vy < -0.105 ? -0.105 + (vy + 0.105) * 0.2 : vy;
+    sPos.setXYZ(i, vx * gather * pleat, flatBottom * 1.05, vz * gather * pleat * 0.92);
+  }
+  sackGeo.computeVertexNormals();
+  const sack = new THREE.Mesh(sackGeo, sackMat);
+  sack.position.set(-0.37, 0.11, -0.14);
+  sack.rotation.z = 0.18;
   sack.castShadow = true;
+  sack.receiveShadow = true;
   root.add(sack);
 
-  const sackTie = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 6, 14), goldMat);
+  const sackTie = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.013, 8, 16), goldMat);
   sackTie.rotation.x = Math.PI / 2;
-  sackTie.position.set(-0.38, 0.34, -0.09);
+  sackTie.position.set(-0.395, 0.245, -0.14);
   root.add(sackTie);
 
   // Miniature candy cane peeking out of the toy sack
   const caneCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.36, 0.32, -0.08),
-    new THREE.Vector3(-0.39, 0.45, -0.07),
-    new THREE.Vector3(-0.34, 0.50, -0.05),
-    new THREE.Vector3(-0.30, 0.46, -0.04),
+    new THREE.Vector3(-0.38, 0.23, -0.13),
+    new THREE.Vector3(-0.405, 0.34, -0.12),
+    new THREE.Vector3(-0.36, 0.382, -0.105),
+    new THREE.Vector3(-0.33, 0.348, -0.095),
   ]);
-  const caneMat = new THREE.MeshStandardMaterial({ color: 0xe6293a, roughness: 0.32 });
-  const cane = new THREE.Mesh(new THREE.TubeGeometry(caneCurve, 16, 0.016, 8, false), caneMat);
+  const caneMat = new THREE.MeshStandardMaterial({ color: 0xd61f30, roughness: 0.32 });
+  const cane = new THREE.Mesh(new THREE.TubeGeometry(caneCurve, 16, 0.013, 8, false), caneMat);
   root.add(cane);
 
+  // Load sculpted CC0 rigged Santa Claus GLB
+  const modelPivot = new THREE.Group();
+  root.add(modelPivot);
+
+  const bones = {};
+  const restWorldInRoot = {};
+  let modelReady = false;
+  let restHipsY = 0;
+
+  const _qRoot = new THREE.Quaternion();
+  const _qRootInv = new THREE.Quaternion();
+  const _qParent = new THREE.Quaternion();
+  const _qDelta = new THREE.Quaternion();
+  const _qTarget = new THREE.Quaternion();
+  const _eTmp = new THREE.Euler();
+  const _handPosW = new THREE.Vector3();
+  const _idQ = new THREE.Quaternion();
+
+  const applyChain = (name, parentAccumQ, rx, ry, rz) => {
+    const b = bones[name];
+    const rw = restWorldInRoot[name];
+    if (!b || !rw) return parentAccumQ;
+    _eTmp.set(rx, ry, rz, 'YXZ');
+    _qDelta.setFromEuler(_eTmp);
+    const myAccum = parentAccumQ.clone().multiply(_qDelta);
+    b.parent.getWorldQuaternion(_qParent);
+    const qParentInRoot = _qRootInv.clone().multiply(_qParent);
+    _qTarget.copy(myAccum).multiply(rw);
+    b.quaternion.copy(qParentInRoot.invert().multiply(_qTarget));
+    b.updateMatrixWorld(true);
+    return myAccum;
+  };
+
+  const loader = new GLTFLoader();
+  loader.load(
+    './models/santa.glb',
+    (gltf) => {
+      const sceneModel = gltf.scene;
+
+      // Normalize exact height to 1.07 diorama units with boots planted firmly at y = 0
+      const box = new THREE.Box3().setFromObject(sceneModel);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const targetH = 1.07;
+      const scale = targetH / Math.max(size.y, 0.001);
+      sceneModel.scale.setScalar(scale);
+      sceneModel.position.set(
+        -center.x * scale,
+        -box.min.y * scale,
+        -center.z * scale
+      );
+
+      // Tune PBR shading so velvet folds, fluffy fur, rosy cheeks & gold buckle shine
+      sceneModel.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          obj.frustumCulled = false;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if (!m) return;
+            // Remove any white sheen washout so rich crimson velvet, cream fur & dark boots pop!
+            if ('sheen' in m) m.sheen = 0.0;
+            if ('sheenColor' in m && m.sheenColor) m.sheenColor.set(0x000000);
+            m.envMapIntensity = 0.36;
+            m.roughness = Math.max(m.roughness ?? 0.65, 0.45);
+            if (m.map) m.map.anisotropy = 8;
+            if (m.normalMap) {
+              m.normalMap.anisotropy = 8;
+              m.normalScale?.set(1.18, 1.18);
+            }
+            m.needsUpdate = true;
+          });
+        }
+        if (obj.isBone) {
+          bones[obj.name] = obj;
+        }
+      });
+
+      modelPivot.add(sceneModel);
+      root.updateMatrixWorld(true);
+
+      // Capture rest world orientations relative to Santa's root coordinate frame
+      root.getWorldQuaternion(_qRoot);
+      _qRootInv.copy(_qRoot).invert();
+      for (const name of Object.keys(bones)) {
+        const wq = new THREE.Quaternion();
+        bones[name].getWorldQuaternion(wq);
+        restWorldInRoot[name] = _qRootInv.clone().multiply(wq);
+      }
+      if (bones.Hips) {
+        restHipsY = bones.Hips.position.y;
+      }
+
+      modelReady = true;
+    },
+    undefined,
+    (err) => {
+      console.error('Failed to load Santa GLB:', err);
+    }
+  );
+
   const update = (elapsed, storm) => {
-    // Cheerful energetic wave (even more excited during snowstorm!)
-    const waveSpeed = 4.4 + storm * 2.8;
-    rightShoulder.rotation.z = Math.sin(elapsed * waveSpeed) * 0.14 + 0.08;
-    rightForearm.rotation.z = Math.sin(elapsed * waveSpeed - 0.5) * 0.42 + 0.08;
-    rightForearm.rotation.x = Math.sin(elapsed * 2.1) * 0.06;
+    const waveSpeed = 4.2 + storm * 2.8;
+    const breath = Math.sin(elapsed * 2.0);
+    const sway = Math.sin(elapsed * 1.35);
 
-    // Gentle warm breathing + subtle body sway
-    santa.scale.y = 1.0 + Math.sin(elapsed * 2.1) * 0.018;
-    santa.position.y = Math.max(0, Math.sin(elapsed * 2.1)) * 0.008;
-    santa.rotation.z = Math.sin(elapsed * 1.45) * 0.03;
+    if (modelReady) {
+      root.updateMatrixWorld(true);
+      root.getWorldQuaternion(_qRoot);
+      _qRootInv.copy(_qRoot).invert();
 
-    // Friendly head tilt & pom-pom secondary bounce
-    headPivot.rotation.z = Math.sin(elapsed * 1.8) * 0.065;
-    headPivot.rotation.y = Math.sin(elapsed * 0.9) * 0.12;
-    pomPom.position.y = 0.31 + Math.sin(elapsed * waveSpeed - 1.1) * 0.014;
+      // Subtle cozy breathing lift on Hips
+      if (bones.Hips) {
+        bones.Hips.position.y = restHipsY + breath * 0.45;
+      }
 
-    // Lantern subtle swing
-    lanternPivot.rotation.z = Math.sin(elapsed * 1.9 + 0.6) * 0.08 + storm * Math.sin(elapsed * 8.0) * 0.22;
-    santaLanternLight.intensity = 0.78 + Math.sin(elapsed * 6.2) * 0.06;
+      // Spine & chest gentle sway + breathing expansion
+      const qSp2 = applyChain('Spine02', _idQ, breath * 0.016, sway * 0.035, sway * 0.024);
+      const qSp1 = applyChain('Spine01', qSp2, breath * 0.018, sway * 0.025, sway * 0.018);
+      const qSp = applyChain('Spine', qSp1, -0.02 + breath * 0.015, sway * 0.02, sway * 0.012);
+
+      // Friendly head tilt & slight warm turn toward the camera
+      const qNeck = applyChain('neck', qSp, 0.03, Math.sin(elapsed * 0.9) * 0.08, sway * 0.045);
+      applyChain('Head', qNeck, 0.04 + Math.sin(elapsed * 1.8) * 0.025, Math.sin(elapsed * 0.75) * 0.09, Math.sin(elapsed * 1.7) * 0.055);
+
+      // RIGHT ARM (viewer's left): joyfully raised Pixar greeting wave with open palm facing camera!
+      const qRSh = applyChain('RightShoulder', qSp, 0, 0, -0.16);
+      const qRArm = applyChain(
+        'RightArm',
+        qRSh,
+        -0.28 + Math.sin(elapsed * 2.1) * 0.04,
+        0.10,
+        -1.50 + Math.sin(elapsed * waveSpeed) * 0.08
+      );
+      const qRFore = applyChain(
+        'RightForeArm',
+        qRArm,
+        -0.12,
+        -0.38,
+        -0.76 + Math.sin(elapsed * waveSpeed - 0.55) * 0.28
+      );
+      applyChain(
+        'RightHand',
+        qRFore,
+        0.04,
+        -0.55,
+        Math.sin(elapsed * waveSpeed - 1.0) * 0.20
+      );
+
+      // LEFT ARM (viewer's right): relaxed & bent forward carrying glowing brass lantern!
+      const qLSh = applyChain('LeftShoulder', qSp, 0, 0, 0.04);
+      const qLArm = applyChain('LeftArm', qLSh, -0.22, 0, -0.20);
+      const qLFore = applyChain('LeftForeArm', qLArm, -0.92, -0.12, 0.10);
+      applyChain('LeftHand', qLFore, 0.25, 0.1, 0.0);
+
+      // Keep brass lantern hanging vertically straight right beneath Santa's sculpted left hand!
+      if (bones.LeftHand) {
+        bones.LeftHand.getWorldPosition(_handPosW);
+        root.worldToLocal(_handPosW);
+        lanternAnchor.position.set(_handPosW.x + 0.012, _handPosW.y - 0.032, _handPosW.z + 0.012);
+      }
+    }
+
+    // Subtle natural lantern swing & warm candle flicker
+    lanternPivot.rotation.z =
+      Math.sin(elapsed * 1.9 + 0.6) * 0.075 + storm * Math.sin(elapsed * 8.0) * 0.2;
+    santaLanternLight.intensity = 0.56 + Math.sin(elapsed * 5.8) * 0.06;
   };
 
   return { group: root, update };
