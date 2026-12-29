@@ -21,14 +21,28 @@
     </header>
 
     <div class="hud-controls">
-      <button id="storm-btn" type="button" title="Вызвать снежную бурю">
+      <button id="audio-btn" class="hud-pill" type="button" title="Включить музыкальную шкатулку">
+        <span class="btn-icon" aria-hidden="true">♪</span>
+        <span id="audio-label">Музыка</span>
+      </button>
+      <button id="orbit-btn" class="hud-pill" type="button" title="Плавный автоповорот камеры">
+        <span class="btn-icon" aria-hidden="true">↻</span>
+        <span>Обзор</span>
+      </button>
+      <button id="storm-btn" class="hud-pill primary" type="button" title="Вызвать снежную бурю">
         <span class="btn-icon" aria-hidden="true">❄</span>
         <span>Метель</span>
       </button>
     </div>
 
+    <div class="hud-moods" role="group" aria-label="Атмосфера">
+      <button class="mood-btn active" data-mood="fairy" type="button">Сказка</button>
+      <button class="mood-btn" data-mood="aurora" type="button">Аврора</button>
+      <button class="mood-btn" data-mood="hearth" type="button">Уголёк</button>
+    </div>
+
     <div class="hud-hint" id="hud-hint">
-      Нажмите на шар для метели &middot; Вращайте и приближайте мышью
+      Нажмите на шар для метели и волны по стеклу &middot; Вращайте и приближайте мышью
     </div>
 
     <script type="module" src="./src/main.js"></script>

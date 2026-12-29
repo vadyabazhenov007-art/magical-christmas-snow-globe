@@ -14,6 +14,8 @@ export function buildTabletop() {
     transparent: true,
     depthWrite: true,
     uniforms: {
+      uTime: { value: 0 },
+      uStorm: { value: 0 },
       uColorCenter: { value: new THREE.Color(0x060f24) },
       uColorEdge: { value: new THREE.Color(0x01030b) },
     },
@@ -28,19 +30,30 @@ export function buildTabletop() {
     `,
     fragmentShader: /* glsl */ `
       varying vec3 vPos;
+      uniform float uTime;
+      uniform float uStorm;
       uniform vec3 uColorCenter;
       uniform vec3 uColorEdge;
       void main() {
         float r = length(vPos.xy);
-        float fade = smoothstep(14.5, 2.2, r);
-        vec3 col = mix(uColorEdge, uColorCenter, smoothstep(8.0, 0.0, r));
+        float ang = atan(vPos.y, vPos.x);
+        float fade = smoothstep(8.2, 2.35, r);
+        vec3 col = mix(uColorEdge, uColorCenter, smoothstep(6.8, 0.0, r));
+
+        // Animated shimmering glass caustic light ring cast by the crystal globe!
+        float causticRing = exp(-pow((r - 3.65) / 0.85, 2.0));
+        float wave1 = sin(ang * 7.0 + uTime * 0.45 + r * 2.2);
+        float wave2 = sin(ang * 13.0 - uTime * 0.32 - r * 3.1);
+        float caustics = pow(max(wave1 * 0.5 + wave2 * 0.5 + 0.5, 0.0), 3.0) * causticRing;
+        col += vec3(0.45, 0.32, 0.14) * caustics * (0.045 + uStorm * 0.05);
+
         // Subtle warm golden light reflection pool hugging the mahogany base
-        float glow = exp(-pow((r - 2.65) / 1.9, 2.0)) * 0.048;
-        col += vec3(0.45, 0.28, 0.10) * glow;
+        float glow = exp(-pow((r - 2.65) / 1.9, 2.0)) * 0.052;
+        col += vec3(0.48, 0.30, 0.11) * glow;
         // Contact shadow darkening right beneath the felt plinth
         float ao = smoothstep(2.05, 3.55, r);
-        col *= mix(0.22, 1.0, ao);
-        gl_FragColor = vec4(col, fade * 0.94);
+        col *= mix(0.20, 1.0, ao);
+        gl_FragColor = vec4(col, fade * 0.96);
       }
     `,
   });
@@ -59,7 +72,13 @@ export function buildTabletop() {
 
   const group = new THREE.Group();
   group.add(mesh, shadowMesh);
-  return group;
+  return {
+    group,
+    update: (elapsed, storm) => {
+      mat.uniforms.uTime.value = elapsed;
+      mat.uniforms.uStorm.value = storm;
+    },
+  };
 }
 
 export function buildWoodenBase(textures) {
@@ -217,6 +236,26 @@ export function buildWoodenBase(textures) {
       screw.position.set(Math.sin(ang) * r, sy, Math.cos(ang) * r);
       group.add(screw);
     }
+  }
+
+  // Ornate Art-Deco vertical inlaid brass flutes hugging the mahogany waist seamlessly
+  const fluteCount = 16;
+  const fluteGeo = new THREE.CylinderGeometry(0.017, 0.019, 0.66, 8);
+  for (let i = 0; i < fluteCount; i++) {
+    const a = (i / fluteCount) * Math.PI * 2;
+    if (Math.cos(a) > 0.85 && Math.abs(Math.sin(a)) < 0.48) continue;
+    const flute = new THREE.Mesh(fluteGeo, goldMat);
+    flute.position.set(Math.sin(a) * 2.332, 0.50, Math.cos(a) * 2.332);
+    flute.rotation.x = Math.cos(a) * 0.06;
+    flute.rotation.z = -Math.sin(a) * 0.06;
+    group.add(flute);
+
+    // Finial caps neatly anchored top & bottom of each flute
+    const finTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), goldMat);
+    finTop.position.set(Math.sin(a) * 2.355, 0.82, Math.cos(a) * 2.355);
+    const finBot = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), goldMat);
+    finBot.position.set(Math.sin(a) * 2.35, 0.18, Math.cos(a) * 2.35);
+    group.add(finTop, finBot);
   }
 
   return group;

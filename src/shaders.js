@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLOBE_CENTER_Y, GLOBE_RADIUS, getTerrainHeight } from './constants.js';
 
 /**
- * Deep midnight-blue atmospheric backdrop dome with a subtle luminous halo behind the globe.
+ * Deep atmospheric backdrop dome supporting live mood color blending.
  */
 export function createBackgroundDome() {
   const geo = new THREE.SphereGeometry(48, 36, 24);
@@ -11,6 +11,10 @@ export function createBackgroundDome() {
     depthWrite: false,
     uniforms: {
       uTime: { value: 0 },
+      uTopColor: { value: new THREE.Color(0.0018, 0.0042, 0.0155) },
+      uMidColor: { value: new THREE.Color(0.0055, 0.0145, 0.044) },
+      uHaloColor: { value: new THREE.Color(0.014, 0.032, 0.088) },
+      uWarmHalo: { value: new THREE.Color(0.022, 0.013, 0.005) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -23,31 +27,113 @@ export function createBackgroundDome() {
     fragmentShader: /* glsl */ `
       varying vec3 vWorldDir;
       uniform float uTime;
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uHaloColor;
+      uniform vec3 uWarmHalo;
 
       void main() {
         vec3 d = normalize(vWorldDir);
-        // Vertical gradient in LINEAR space: velvety midnight indigo-black zenith to rich royal navy horizon
         float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
-        vec3 deepTop = vec3(0.0018, 0.0042, 0.0155);
-        vec3 midBlue = vec3(0.0055, 0.0145, 0.0440);
-        vec3 lowDark = vec3(0.0012, 0.0028, 0.0105);
+        vec3 lowDark = uTopColor * 0.65;
 
-        vec3 col = mix(lowDark, midBlue, smoothstep(0.28, 0.54, h));
-        col = mix(col, deepTop, smoothstep(0.54, 0.90, h));
+        vec3 col = mix(lowDark, uMidColor, smoothstep(0.26, 0.54, h));
+        col = mix(col, uTopColor, smoothstep(0.54, 0.90, h));
 
-        // Soft sapphire-indigo theatrical spotlight behind the snow globe
         vec3 centerDir = normalize(vec3(0.0, 0.06, -1.0));
         float halo = max(dot(d, centerDir), 0.0);
-        col += vec3(0.014, 0.032, 0.088) * pow(halo, 5.0);
-        // Delicate warm champagne aura right behind the globe silhouette
+        col += uHaloColor * pow(halo, 4.8);
         float pulse = 0.94 + 0.06 * sin(uTime * 0.55);
-        col += vec3(0.022, 0.013, 0.005) * pow(halo, 14.0) * pulse;
+        col += uWarmHalo * pow(halo, 13.0) * pulse;
 
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
   return new THREE.Mesh(geo, mat);
+}
+
+/**
+ * Animated 3D Northern Lights (Aurora Borealis) curtains sweeping across the sky dome behind the globe.
+ */
+export function createAuroraCurtains() {
+  const group = new THREE.Group();
+  const mats = [];
+
+  const configs = [
+    { z: -16.5, y: 5.8, w: 34, h: 9.5, curve: 0.032, phase: 0.0, tint: new THREE.Vector3(0.08, 0.85, 0.62) },
+    { z: -19.5, y: 7.4, w: 38, h: 11.0, curve: -0.025, phase: 2.1, tint: new THREE.Vector3(0.22, 0.55, 1.0) },
+  ];
+
+  for (const cfg of configs) {
+    const geo = new THREE.PlaneGeometry(cfg.w, cfg.h, 72, 18);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const zCurve = -x * x * cfg.curve * 0.45 + Math.sin(x * 0.22 + cfg.phase) * 2.2;
+      pos.setZ(i, zCurve);
+    }
+    geo.computeVertexNormals();
+
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 },
+        uIntensity: { value: 0.34 },
+        uPhase: { value: cfg.phase },
+        uColorA: { value: new THREE.Color(cfg.tint.x, cfg.tint.y, cfg.tint.z) },
+        uColorB: { value: new THREE.Color(0.55, 0.18, 0.92) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uPhase;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          p.z += sin(p.x * 0.28 + uTime * 0.35 + uPhase) * 1.15;
+          p.y += cos(p.x * 0.18 - uTime * 0.22 + uPhase) * 0.42;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uIntensity;
+        uniform float uPhase;
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        void main() {
+          float rays = 0.5 + 0.5 * sin(vUv.x * 38.0 + sin(uTime * 0.4 + vUv.x * 6.0 + uPhase) * 2.6);
+          float shimmer = 0.55 + 0.45 * sin(vUv.x * 13.0 - uTime * 0.55 + uPhase);
+          float vert = smoothstep(0.0, 0.24, vUv.y) * smoothstep(1.0, 0.35, vUv.y);
+          float horiz = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+          float alpha = vert * horiz * (0.28 + 0.72 * pow(rays, 1.7)) * shimmer * uIntensity;
+          vec3 col = mix(uColorA, uColorB, smoothstep(0.32, 0.92, vUv.y));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, cfg.y, cfg.z);
+    group.add(mesh);
+    mats.push(mat);
+  }
+
+  return {
+    group,
+    update: (elapsed, strength) => {
+      for (const m of mats) {
+        m.uniforms.uTime.value = elapsed;
+        m.uniforms.uIntensity.value = strength;
+      }
+      group.visible = strength > 0.01;
+    },
+  };
 }
 
 /**
@@ -63,15 +149,19 @@ export function createGlassRimMaterial() {
     uniforms: {
       uTime: { value: 0 },
       uStorm: { value: 0 },
+      uRippleTime: { value: 99.0 },
+      uRippleDir: { value: new THREE.Vector3(0, 0, 1) },
       uLightKey: { value: new THREE.Vector3(-0.55, 0.65, 0.52).normalize() },
       uLightRim: { value: new THREE.Vector3(0.75, 0.45, -0.45).normalize() },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormalW;
       varying vec3 vPosW;
+      varying vec3 vLocalDir;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vPosW = wp.xyz;
+        vLocalDir = normalize(position);
         vNormalW = normalize(mat3(modelMatrix) * normal);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
@@ -79,8 +169,11 @@ export function createGlassRimMaterial() {
     fragmentShader: /* glsl */ `
       varying vec3 vNormalW;
       varying vec3 vPosW;
+      varying vec3 vLocalDir;
       uniform float uTime;
       uniform float uStorm;
+      uniform float uRippleTime;
+      uniform vec3 uRippleDir;
       uniform vec3 uLightKey;
       uniform vec3 uLightRim;
 
@@ -108,36 +201,159 @@ export function createGlassRimMaterial() {
         col += vec3(0.05, 0.11, 0.20) * glassBand;
         col += vec3(0.12, 0.06, 0.015) * dispBand * 0.22 * (0.5 + 0.5 * N.x);
 
-        // Sleek sculpted curved window reflections kept on outer dome curve (clear over cottage/Santa!)
+        // Delicate crystalline frost condensation right where glass meets the cold snow bezel
+        float bottomAngle = smoothstep(-0.32, -0.58, vLocalDir.y);
+        float frostNoise = sin(vLocalDir.x * 28.0 + vLocalDir.z * 22.0) * sin(vLocalDir.x * 47.0 - vLocalDir.z * 39.0);
+        float frost = bottomAngle * smoothstep(0.15, 0.75, frostNoise) * 0.18;
+        col += vec3(0.75, 0.90, 1.0) * frost;
+
+        // Sleek sculpted curved window reflections kept on outer dome curve
         vec3 R = reflect(-V, N);
         vec3 arcDir1 = normalize(vec3(-0.76, 0.58, 0.30));
         float b1 = max(dot(R, arcDir1), 0.0);
         float softArc1 = pow(b1, 24.0) * 0.42 + pow(b1, 110.0) * 0.58;
-
-        // Crisp narrow specular glint along far-left dome shoulder
         float glint1 = pow(max(dot(R, normalize(vec3(-0.84, 0.32, 0.44))), 0.0), 140.0) * 0.72;
-
-        // Delicate icy sapphire rim reflection right-upper
-        float b2 = max(dot(R, normalize(vec3(0.78, 0.52, 0.34))), 0.0);
-        float softArc2 = pow(b2, 32.0) * 0.34;
-
-        // Subtle curved bottom specular reflection mirroring warm gold collar
-        float b3 = max(dot(R, normalize(vec3(0.25, -0.78, 0.57))), 0.0);
-        float botGlow = pow(b3, 18.0) * 0.18;
+        vec3 arcDir2 = normalize(vec3(0.78, 0.52, 0.34));
+        float softArc2 = pow(max(dot(R, arcDir2), 0.0), 32.0) * 0.34;
+        float botGlow = pow(max(dot(R, normalize(vec3(0.25, -0.78, 0.57))), 0.0), 18.0) * 0.18;
 
         col += vec3(1.0, 0.94, 0.84) * (softArc1 + glint1);
         col += vec3(0.62, 0.84, 1.0) * softArc2;
         col += vec3(0.95, 0.70, 0.35) * botGlow;
 
+        // Interactive click shockwave ripple gliding across the curved glass surface!
+        float rt = uRippleTime;
+        float rippleAlpha = 0.0;
+        if (rt >= 0.0 && rt < 2.1) {
+          float ang = acos(clamp(dot(vLocalDir, normalize(uRippleDir)), -1.0, 1.0));
+          float ring1 = exp(-pow((ang - rt * 1.45) / 0.072, 2.0));
+          float ring2 = exp(-pow((ang - (rt - 0.18) * 1.45) / 0.052, 2.0)) * 0.65;
+          float fade = pow(1.0 - rt / 2.1, 1.45);
+          rippleAlpha = (ring1 + ring2) * fade * 1.0;
+          col += mix(vec3(0.55, 0.92, 1.0), vec3(1.0, 0.85, 0.48), ring2) * rippleAlpha * 1.3;
+        }
+
         // Subtle icy magic shimmer during snowstorm click
         float shimmer = 0.08 * sin(N.x * 12.0 + N.y * 8.0 + uTime * 3.5) * uStorm;
         col += vec3(0.42, 0.72, 1.0) * max(0.0, shimmer) * (fresnel + 0.15);
 
-        float alpha = clamp(fresnel * 0.46 + sharpRim * 0.58 + softArc1 * 0.65 + glint1 + softArc2 * 0.5 + botGlow, 0.0, 0.78);
+        float alpha = clamp(fresnel * 0.46 + sharpRim * 0.58 + softArc1 * 0.65 + glint1 + softArc2 * 0.5 + botGlow + frost + rippleAlpha, 0.0, 0.88);
         gl_FragColor = vec4(col, alpha);
       }
     `,
   });
+}
+
+/**
+ * Swirling golden magic stardust ribbons spiraling inside the dome during a snowstorm!
+ */
+export function createGoldenVortexRibbons() {
+  const group = new THREE.Group();
+  const mats = [];
+
+  for (let rIdx = 0; rIdx < 3; rIdx++) {
+    const pts = [];
+    const steps = 64;
+    const baseAngle = (rIdx / 3) * Math.PI * 2;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const a = baseAngle + t * Math.PI * 3.2;
+      const y = 1.65 + t * 3.15;
+      const dy = y - GLOBE_CENTER_Y;
+      const maxH = Math.sqrt(Math.max(0.2, (GLOBE_RADIUS - 0.34) ** 2 - dy * dy));
+      const rad = Math.min(maxH, 0.65 + Math.sin(t * Math.PI) * 1.35);
+      pts.push(new THREE.Vector3(Math.cos(a) * rad, y, Math.sin(a) * rad));
+    }
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.014, 6, false);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uStorm: { value: 0 },
+        uOffset: { value: rIdx * 0.33 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uStorm;
+        uniform float uOffset;
+        void main() {
+          float dash = sin((vUv.x - uTime * 0.65 + uOffset) * 18.0) * 0.5 + 0.5;
+          float env = sin(vUv.x * 3.14159);
+          float alpha = pow(dash, 2.2) * env * uStorm * 0.55;
+          vec3 col = mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.82, 0.42), vUv.x);
+          gl_FragColor = vec4(col * 1.5, alpha);
+        }
+      `,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    group.add(mesh);
+    mats.push(mat);
+  }
+
+  return {
+    group,
+    update: (dt, elapsed, storm) => {
+      group.visible = storm > 0.02;
+      if (!group.visible) return;
+      group.rotation.y += dt * (1.2 + storm * 2.2);
+      for (const m of mats) {
+        m.uniforms.uTime.value = elapsed;
+        m.uniforms.uStorm.value = storm;
+      }
+    },
+  };
+}
+
+/**
+ * Generates a delicate 4-point optical golden star flare sprite texture.
+ */
+export function createStarFlareTexture() {
+  const s = 256;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s / 2;
+
+  const g = ctx.createRadialGradient(cx, cx, 2, cx, cx, cx);
+  g.addColorStop(0, 'rgba(255, 248, 210, 1)');
+  g.addColorStop(0.18, 'rgba(255, 212, 118, 0.58)');
+  g.addColorStop(0.55, 'rgba(255, 180, 68, 0.12)');
+  g.addColorStop(1, 'rgba(255, 180, 68, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+
+  // Subtle horizontal & vertical optical cross spikes
+  const drawRay = (rot) => {
+    ctx.save();
+    ctx.translate(cx, cx);
+    ctx.rotate(rot);
+    const rg = ctx.createLinearGradient(-cx, 0, cx, 0);
+    rg.addColorStop(0, 'rgba(255,230,150,0)');
+    rg.addColorStop(0.45, 'rgba(255,236,170,0.45)');
+    rg.addColorStop(0.5, 'rgba(255,252,225,0.92)');
+    rg.addColorStop(0.55, 'rgba(255,236,170,0.45)');
+    rg.addColorStop(1, 'rgba(255,230,150,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(-cx, -2.5, s, 5);
+    ctx.restore();
+  };
+  drawRay(0);
+  drawRay(Math.PI / 2);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 /**

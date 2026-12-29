@@ -398,6 +398,37 @@ export function buildCottage(textures) {
   lanternCap.position.set(0.18, 0.585, 0.57);
   group.add(lanternCap);
 
+  // Subtle warm window & porch glow pools cast onto the snow outside the cottage!
+  const glowPoolMat = new THREE.MeshBasicMaterial({
+    color: 0xffb34f,
+    transparent: true,
+    opacity: 0.16,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  for (const [px, pz, pr] of [[-0.28, 0.62, 0.24], [0.24, 0.62, 0.26], [0.68, 0.14, 0.22]]) {
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(pr, 16), glowPoolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(px, 0.055, pz);
+    group.add(pool);
+  }
+
+  // Twinkling warm icicle mini-lights tucked under the cottage front eaves!
+  const eaveLightMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0c0,
+    emissive: new THREE.Color(0xffc864),
+    emissiveIntensity: 1.9,
+    toneMapped: false,
+  });
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const t = i / 4;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), eaveLightMat);
+      bulb.position.set(side * (0.12 + t * 0.44), 1.38 - t * 0.52, 0.475);
+      group.add(bulb);
+    }
+  }
+
   // Stone chimney on the left-back roof slope
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.24), stoneMat);
   chimney.position.set(-0.28, 1.48, -0.18);
@@ -560,8 +591,8 @@ export function buildChristmasTree(textures) {
   // Twinkling fairy light bulbs along the garland!
   const bulbColors = [0xffe49e, 0xff5a4f, 0x8be2ff, 0xffc65c, 0x9bffb0, 0xfff7dc];
   const bulbs = [];
-  const bulbGeo = new THREE.SphereGeometry(0.026, 8, 8);
-  const bulbCount = 54;
+  const bulbGeo = new THREE.SphereGeometry(0.025, 8, 8);
+  const bulbCount = 72;
   for (let i = 0; i < bulbCount; i++) {
     const t = i / bulbCount;
     const p = garlandCurve.getPoint(t);
@@ -639,6 +670,50 @@ export function buildChristmasTree(textures) {
   star.position.y = 1.84;
   group.add(star);
 
+  // Delicate optical 4-point golden crossflare halo on the Bethlehem star topper!
+  let starFlare = null;
+  if (textures.starFlare) {
+    starFlare = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: textures.starFlare,
+        color: 0xffe49b,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    starFlare.position.y = 1.84;
+    starFlare.scale.set(0.72, 0.72, 1);
+    group.add(starFlare);
+  }
+
+  // Soft volumetric golden light shaft pouring gently downward around the star & tree crown
+  const shaftGeo = new THREE.ConeGeometry(0.62, 1.85, 24, 1, true);
+  const shaftMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        float fade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+        gl_FragColor = vec4(1.0, 0.84, 0.45, fade * 0.055);
+      }
+    `,
+  });
+  const shaft = new THREE.Mesh(shaftGeo, shaftMat);
+  shaft.position.y = 0.96;
+  group.add(shaft);
+
   // Subtle warm point light right inside the tree illuminating branches & gifts
   const treeLight = new THREE.PointLight(0xffcc70, 1.25, 2.8, 1.8);
   treeLight.position.set(0, 1.15, 0.35);
@@ -648,11 +723,16 @@ export function buildChristmasTree(textures) {
     for (let i = 0; i < bulbs.length; i++) {
       const b = bulbs[i];
       const twinkle = 0.52 + 0.48 * Math.sin(elapsed * b.speed + b.phase);
-      b.mat.emissiveIntensity = (0.65 + twinkle * 1.65) * (1.0 + storm * 0.22);
+      b.mat.emissiveIntensity = (0.65 + twinkle * 1.65) * (1.0 + storm * 0.28);
     }
     star.rotation.y = Math.sin(elapsed * 0.65) * 0.22;
-    starMat.emissiveIntensity = 1.95 + Math.sin(elapsed * 2.8) * 0.3 + storm * 0.5;
-    treeLight.intensity = 1.2 + Math.sin(elapsed * 3.1) * 0.14 + storm * 0.35;
+    starMat.emissiveIntensity = 1.95 + Math.sin(elapsed * 2.8) * 0.3 + storm * 0.65;
+    if (starFlare) {
+      const fs = 0.72 + Math.sin(elapsed * 2.4) * 0.1 + storm * 0.28;
+      starFlare.scale.set(fs, fs, 1);
+      starFlare.material.opacity = 0.72 + Math.sin(elapsed * 2.8) * 0.16 + storm * 0.2;
+    }
+    treeLight.intensity = 1.2 + Math.sin(elapsed * 3.1) * 0.14 + storm * 0.4;
   };
 
   return { group, update };
@@ -756,9 +836,9 @@ export function buildSanta(textures) {
   hem.castShadow = true;
   santa.add(hem);
 
-  // Center white fur placket strip
-  const placket = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.42, 0.045), furMat);
-  placket.position.set(0, 0.41, 0.255);
+  // Center white fur placket strip proud of red coat yet tucked cleanly behind leather belt & buckle
+  const placket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.40, 0.04), furMat);
+  placket.position.set(0, 0.41, 0.256);
   placket.rotation.x = -0.14;
   santa.add(placket);
 
@@ -910,7 +990,7 @@ export function buildSanta(textures) {
 
   // LEFT ARM (viewer's right): holding a cozy glowing brass lantern!
   const leftArm = new THREE.Group();
-  leftArm.position.set(-0.20, 0.56, 0.02);
+  leftArm.position.set(-0.16, 0.525, 0.02);
   santa.add(leftArm);
 
   const lSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.16, 6, 12), suitMat);
@@ -964,7 +1044,7 @@ export function buildSanta(textures) {
 
   // RIGHT ARM (viewer's left): articulated waving arm clearly raised to greet viewer!
   const rightShoulder = new THREE.Group();
-  rightShoulder.position.set(0.20, 0.56, 0.03);
+  rightShoulder.position.set(0.16, 0.525, 0.03);
   santa.add(rightShoulder);
 
   const rUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.13, 6, 12), suitMat);
@@ -1054,8 +1134,8 @@ export function buildSanta(textures) {
  */
 export function buildSnowman(textures) {
   const root = new THREE.Group();
-  const x = 1.16;
-  const z = 0.80;
+  const x = 1.04;
+  const z = 0.70;
   const y = getTerrainHeight(x, z) - 0.025;
   root.position.set(x, y, z);
   root.rotation.y = -0.58;
@@ -1295,16 +1375,16 @@ export function buildSmallPinesAndDetails(textures) {
   });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b2e1b, roughness: 0.94 });
 
-  // Place small snowy pines artfully framing the back arc (never blocking front sightlines!)
+  // Place small snowy pines artfully inside the circular brass railway track (full clearance r < 1.66!)
   const pines = [
-    { x: -1.52, z: -0.18, s: 0.82 },
-    { x: -1.36, z: -0.88, s: 1.05 },
-    { x: -0.92, z: -1.42, s: 1.15 },
-    { x: -0.16, z: -1.48, s: 0.96 },
-    { x: 0.36, z: -1.28, s: 0.86 },
-    { x: 1.38, z: -0.86, s: 0.92 },
-    { x: 1.56, z: -0.12, s: 0.72 },
-    { x: -1.48, z: 0.52, s: 0.65 },
+    { x: -1.32, z: -0.02, s: 0.68 },
+    { x: -1.24, z: -0.62, s: 0.72 },
+    { x: -0.76, z: -1.14, s: 0.78 },
+    { x: -0.14, z: -1.20, s: 0.76 },
+    { x: 0.36, z: -1.12, s: 0.74 },
+    { x: 1.12, z: -0.76, s: 0.74 },
+    { x: 1.32, z: -0.10, s: 0.64 },
+    { x: -1.24, z: 0.48, s: 0.56 },
   ];
 
   for (const p of pines) {
