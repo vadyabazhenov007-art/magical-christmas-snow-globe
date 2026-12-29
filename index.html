@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Волшебный новогодний шар — 2027</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <header class="hud-title" aria-hidden="true">
+      <div class="hud-eyebrow">С Новым Годом</div>
+      <h1>Волшебный шар <span>2027</span></h1>
+    </header>
+
+    <div class="hud-controls">
+      <button id="storm-btn" type="button" title="Вызвать снежную бурю">
+        <span class="btn-icon" aria-hidden="true">❄</span>
+        <span>Метель</span>
+      </button>
+    </div>
+
+    <div class="hud-hint" id="hud-hint">
+      Нажмите на шар для метели &middot; Вращайте и приближайте мышью
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
